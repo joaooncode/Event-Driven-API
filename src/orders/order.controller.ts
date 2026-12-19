@@ -27,7 +27,7 @@ export class OrdersController {
 
   @Get(':orderId')
   findById(@Param('orderId') orderId: string): Order {
-    const order = this.findById(orderId);
+    const order = this.ordersService.findById(orderId);
 
     if (!order) {
       throw new NotFoundException();
