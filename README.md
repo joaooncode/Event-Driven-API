@@ -1,126 +1,164 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+# Event-Driven API
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+API de pedidos construída com [NestJS](https://nestjs.com) para demonstrar **arquitetura orientada a eventos**: ao criar um pedido, o módulo de pedidos apenas publica um evento, e estoque, notificações e auditoria reagem a ele sem que um conheça o outro.
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+![NestJS](https://img.shields.io/badge/NestJS-12-E0234E?logo=nestjs&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-6-3178C6?logo=typescript&logoColor=white)
+![Vitest](https://img.shields.io/badge/tests-Vitest-6E9F18?logo=vitest&logoColor=white)
 
-## Description
+## Como funciona
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
-
-## Project setup
-
-```bash
-$ bun install
+```mermaid
+flowchart LR
+    C([Cliente]) -->|POST /orders| O[OrdersService]
+    O -->|order.created| E{{EventEmitter2}}
+    E -->|order.created| I[InventoryListener<br/>reserva de estoque]
+    E -->|order.created| N[NotificationsListener<br/>e-mail de confirmação]
+    E -->|order.*| A[AuditListener<br/>trilha de auditoria]
 ```
 
-## Compile and run the project
+| Listener | Escuta | Responsabilidade |
+| --- | --- | --- |
+| `InventoryListener` | `order.created` | Reserva o estoque de cada item |
+| `NotificationsListener` | `order.created` | Enfileira o e-mail de confirmação |
+| `AuditListener` | `order.*` | Registra qualquer evento de pedido de um nível |
+
+A reserva de estoque e o envio de e-mail são **simulados** por logs.
+
+O `AuditListener` usa um curinga, o que exige `wildcard: true` no `EventEmitterModule.forRoot()`.
+
+## Tecnologias
+
+- [NestJS 12](https://docs.nestjs.com) (ESM) e TypeScript
+- [`@nestjs/event-emitter`](https://docs.nestjs.com/application/events) para os eventos internos
+- `class-validator` e `class-transformer` para validar as requisições
+- [`@nestjs/config`](https://docs.nestjs.com/application/configuration) para variáveis de ambiente
+- [NestJS Observe](https://observe.nestjs.com) para traces, logs e métricas (opcional)
+- Vitest e Supertest para os testes
+
+## Começando
+
+### Pré-requisitos
+
+- [Node.js](https://nodejs.org) 20.19+ ou 22.12+
+- [Bun](https://bun.sh) para instalar as dependências
+
+### Instalação
 
 ```bash
-# development
-$ bun run start
-
-# watch mode
-$ bun run start:dev
-
-# production mode
-$ bun run start:prod
+git clone https://github.com/joaooncode/Event-Driven-API.git
+cd Event-Driven-API
+bun install
 ```
 
-## Run tests
+### Execução
 
 ```bash
-# unit tests
-$ bun run test
-
-# e2e tests
-$ bun run test:e2e
-
-# test coverage
-$ bun run test:cov
+bun run start:dev    # desenvolvimento, com reload automático
+bun run build        # compila para dist/
+bun run start:prod   # executa o build
 ```
 
-## Deployment
+A API sobe em `http://localhost:3000`.
 
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
+### Variáveis de ambiente
 
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
+Crie um arquivo `.env` na raiz. Todas são opcionais.
+
+| Variável | Padrão | Descrição |
+| --- | --- | --- |
+| `PORT` | `3000` | Porta HTTP |
+| `OBSERVE_APP_KEY` | — | Chave do NestJS Observe |
+| `OBSERVE_APP_SECRET` | — | Segredo do NestJS Observe |
+
+Para conectar o Observe, rode `npx @nestjs/observe link`, que grava as chaves no `.env`. Sem elas, nenhuma telemetria é enviada.
+
+## API
+
+| Método | Rota | Descrição |
+| --- | --- | --- |
+| `POST` | `/orders` | Cria um pedido e publica `order.created` |
+| `GET` | `/orders` | Lista os pedidos |
+| `GET` | `/orders/:orderId` | Busca um pedido (`404` se não existir) |
+
+### Criando um pedido
 
 ```bash
-$ bun install -g @nestjs/mau
-$ mau deploy
+curl -X POST http://localhost:3000/orders \
+  -H "Content-Type: application/json" \
+  -d '{
+    "userId": "3f8b1c9e-2a4d-4e7b-9c1a-5d6f7a8b9c0d",
+    "items": [
+      {
+        "productId": "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d",
+        "quantity": 2,
+        "unitPrice": 49.9
+      }
+    ]
+  }'
 ```
 
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
+Resposta (`201 Created`):
 
-## Observability
+```json
+{
+  "orderId": "b8292afc-aa0e-4694-a16d-66dc2409a6d8",
+  "userId": "3f8b1c9e-2a4d-4e7b-9c1a-5d6f7a8b9c0d",
+  "items": [
+    {
+      "productId": "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d",
+      "quantity": 2,
+      "unitPrice": 49.9
+    }
+  ],
+  "total": 99.8,
+  "status": "pending",
+  "createdAt": "2026-12-20T01:15:28.421Z"
+}
+```
 
-In production applications, observability is essential for understanding how your system behaves, detecting issues early, and maintaining reliable performance.
+No terminal, os três listeners reagem ao mesmo evento (saída resumida):
 
-[NestJS Observe](https://observe.nestjs.com) automatically instruments your NestJS application, giving you deep visibility into your system with minimal setup:
+```text
+[OrdersService] Order b8292afc-... created for user 3f8b1c9e-...
+[InventoryListener] Reserving stock for order b8292afc-... (1 item(s))
+[NotificationsListener] Sending confirmation email for order b8292afc-... to user 3f8b1c9e-...
+[AuditListener] Audit entry recorded: Order b8292afc-... - total $99.80 - 1 item(s)
+```
 
-- **Distributed tracing:** Follow requests across services and understand how they flow through your system.
-- **Waterfall analysis:** Visualize request execution and identify slow operations, bottlenecks, and unexpected delays.
-- **Performance analysis:** Analyze application performance in real time and quickly pinpoint areas that need optimization.
-- **Metrics:** Track key application and infrastructure metrics to understand system health and performance trends.
-- **Logging:** Centralize and correlate logs with traces and other telemetry to make debugging easier.
-- **Error tracking:** Detect errors quickly and investigate their root causes with the surrounding context.
-- **SLA monitoring:** Track service-level objectives and identify when your application is approaching or exceeding defined thresholds.
-- **Alarms and alerts:** Set up alerts for critical errors, performance degradation, SLA violations, and other anomalies so your team can react quickly.
+`userId` e `productId` devem ser UUIDs, e `quantity` e `unitPrice`, números positivos. Campos não previstos são rejeitados com `400`.
 
-This project is already instrumented. To connect it, run this and approve the code it prints at [observe.nestjs.com/link](https://observe.nestjs.com/link) - signing up for free if you have no account:
+## Estrutura do projeto
+
+```text
+src/
+├── orders/           # controller, service, DTOs, entidade e eventos
+├── inventory/        # listener de estoque
+├── notifications/    # listener de notificações
+├── audit/            # listener de auditoria
+├── app.module.ts     # módulo raiz
+└── main.ts           # bootstrap e validação global
+test/                 # testes e2e
+```
+
+## Testes
 
 ```bash
-$ npx @nestjs/observe link
+bun run test         # unitários
+bun run test:e2e     # ponta a ponta
+bun run test:cov     # cobertura
+bun run lint         # análise estática
 ```
 
-It writes the app key and secret into `.env` and makes every `nest start` script (`start`, `start:dev`, `start:debug`) load it. In production, set `OBSERVE_APP_KEY` and `OBSERVE_APP_SECRET` in the environment instead.
+## Limitações atuais
 
-Or do it by hand: create an application and an API key at [observe.nestjs.com](https://observe.nestjs.com), and set the pair as `OBSERVE_APP_KEY` and `OBSERVE_APP_SECRET` in the environment the app runs in.
+- Pedidos e registros de auditoria ficam **em memória** e se perdem ao reiniciar.
+- Os eventos são processados dentro da própria aplicação, sem fila, persistência nem novas tentativas.
+- O status do pedido permanece `pending`.
 
-The free plan needs no payment details and covers 300,000 events a month. You can also browse the [live demo](https://www.observe-demo.nestjs.com/dashboard) first - the whole dashboard over a busy service's data, with nothing to install.
+## Próximos passos
 
-## Resources
-
-Check out a few resources that may come in handy when working with NestJS:
-
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Auto-instrument your application with [NestJS Observe](https://observe.nestjs.com). Distributed tracing, metrics, and logging made easy. Error tracking and performance monitoring for your NestJS applications.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
-
-## Support
-
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
-
-## Stay in touch
-
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
-
-## License
-
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+- [ ] Persistir pedidos em um banco de dados
+- [ ] Processar eventos em filas com BullMQ e Redis (dependências já instaladas, ainda não usadas)
+- [ ] Atualizar o status do pedido conforme o resultado da reserva de estoque
+- [ ] Ampliar a cobertura de testes dos listeners
